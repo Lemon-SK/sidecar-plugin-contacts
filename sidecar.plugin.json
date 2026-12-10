@@ -1,0 +1,51 @@
+{
+  "id": "plugin.contacts",
+  "name": "Contacts",
+  "description": "Shared client organizations and contacts directory with search, group filters, dashboard summary widget, and one-click legacy import.",
+  "version": "1.0.0",
+  "sidecarCompat": "^1.1.0",
+  "defaultState": "disabled",
+  "permissions": ["read", "write"],
+  "storage": { "schema": true, "kv": false },
+  "extensionPoints": {
+    "nav": ["contacts-nav"],
+    "dashboardWidgets": ["contacts-summary"],
+    "aiContextProviders": ["contacts-context"]
+  },
+  "pages": [
+    {
+      "id": "contacts-home",
+      "path": "",
+      "label": "Contacts",
+      "description": "Client organizations and contacts directory.",
+      "requiresPermission": "read"
+    }
+  ],
+  "apiRoutes": [
+    { "id": "list-groups", "method": "GET", "path": "groups", "requiresPermission": "read" },
+    { "id": "create-group", "method": "POST", "path": "groups", "requiresPermission": "write" },
+    { "id": "update-group", "method": "PATCH", "path": "groups/:id", "requiresPermission": "write" },
+    { "id": "delete-group", "method": "DELETE", "path": "groups/:id", "requiresPermission": "write" },
+    { "id": "list-contacts", "method": "GET", "path": "contacts", "requiresPermission": "read" },
+    { "id": "create-contact", "method": "POST", "path": "contacts", "requiresPermission": "write" },
+    { "id": "update-contact", "method": "PATCH", "path": "contacts/:id", "requiresPermission": "write" },
+    { "id": "delete-contact", "method": "DELETE", "path": "contacts/:id", "requiresPermission": "write" },
+    { "id": "contacts-stats", "method": "GET", "path": "stats", "requiresPermission": "read" },
+    { "id": "import-legacy", "method": "POST", "path": "import-legacy", "requiresPermission": "manage_settings" }
+  ],
+  "extensions": {
+    "nav": [
+      { "id": "contacts-nav", "label": "Contacts", "href": "/p/plugin.contacts", "requiresPermission": "read" }
+    ],
+    "dashboardWidgets": [
+      {
+        "id": "contacts-summary",
+        "label": "Contacts",
+        "description": "Client organizations and contact counts at a glance.",
+        "placement": "main",
+        "span": 1,
+        "requiresPermission": "read"
+      }
+    ]
+  }
+}
