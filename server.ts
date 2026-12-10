@@ -393,6 +393,7 @@ const listContacts = async (raw: unknown) => {
         where.push(`(c.name ILIKE $${index}
             OR coalesce(c.email, '') ILIKE $${index}
             OR coalesce(c.emails, '') ILIKE $${index}
+            OR coalesce(c.socials, '') ILIKE $${index}
             OR coalesce(c.phone, '') ILIKE $${index}
             OR coalesce(c.mobile, '') ILIKE $${index}
             OR coalesce(c.role, '') ILIKE $${index})`);
@@ -711,7 +712,11 @@ const insertContactChunk = async (database: SqlDatabase, chunk: readonly Normali
     const rows = await database.query(
         `INSERT INTO contacts (id, group_id, name, email, emails, phone, mobile, role, notes, socials, avatar, created_at, updated_at)
          VALUES ${values}
-         ON CONFLICT (id) DO NOTHING
+         ON CONFLICT (id) DO UPDATE SET
+             emails = CASE WHEN contacts.emails = '[]' THEN EXCLUDED.emails ELSE contacts.emails END,
+             socials = CASE WHEN contacts.socials = '[]' THEN EXCLUDED.socials ELSE contacts.socials END,
+             avatar = COALESCE(contacts.avatar, EXCLUDED.avatar)
+         WHERE contacts.emails = '[]' OR contacts.socials = '[]' OR contacts.avatar IS NULL
          RETURNING id`,
         params,
     );

@@ -14,7 +14,7 @@
  * host's permission gate (`requiresPermission` in the manifest). The server owns authorisation; the UI renders a read-only
  * variant when the host-established actor is a viewer, and only administrators see the legacy import action.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 /* -------------------------------------------------------------------------- */
@@ -361,6 +361,8 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
     const [hasMore, setHasMore] = useState(false);
     const [nextOffset, setNextOffset] = useState<number | null>(null);
     const [loadingMore, setLoadingMore] = useState(false);
+    const listGenerationRef = useRef(0);
+    const loadMoreControllerRef = useRef<AbortController | null>(null);
 
     const securityLevel = serverLevel ?? (typeof actor?.securityLevel === 'string' ? actor.securityLevel : 'viewer');
     const canWrite = securityLevel !== 'viewer';
@@ -375,6 +377,10 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
 
     useEffect(() => {
         let disposed = false;
+        const generation = ++listGenerationRef.current;
+        loadMoreControllerRef.current?.abort();
+        loadMoreControllerRef.current = null;
+        setLoadingMore(false);
         const controller = new AbortController();
         setListLoading(true);
         setListError(null);
@@ -385,7 +391,7 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
         const suffix = params.toString();
 
         void requestJson(`${base}/contacts${suffix.length > 0 ? `?${suffix}` : ''}`, { signal: controller.signal }).then(result => {
-            if (disposed) return;
+            if (disposed || listGenerationRef.current !== generation) return;
             if (!result.ok) {
                 setListError(result.error);
                 setListLoading(false);
@@ -401,17 +407,28 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
             setListLoading(false);
         });
 
-        return () => { disposed = true; controller.abort(); };
+        return () => {
+            disposed = true;
+            controller.abort();
+            loadMoreControllerRef.current?.abort();
+            loadMoreControllerRef.current = null;
+        };
     }, [base, selectedGroup, query, refreshToken]);
 
     const loadMoreContacts = async () => {
         if (loadingMore || !hasMore || nextOffset === null) return;
+        const generation = listGenerationRef.current;
+        loadMoreControllerRef.current?.abort();
+        const controller = new AbortController();
+        loadMoreControllerRef.current = controller;
         setLoadingMore(true);
         const params = new URLSearchParams();
         if (selectedGroup !== 'all') params.set('groupId', selectedGroup);
         if (query.length > 0) params.set('q', query);
         params.set('offset', String(nextOffset));
-        const result = await requestJson(`${base}/contacts?${params.toString()}`);
+        const result = await requestJson(`${base}/contacts?${params.toString()}`, { signal: controller.signal });
+        if (listGenerationRef.current !== generation || controller.signal.aborted) return;
+        loadMoreControllerRef.current = null;
         setLoadingMore(false);
         if (!result.ok) {
             setActionError(result.error);
