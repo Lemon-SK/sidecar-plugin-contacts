@@ -716,7 +716,9 @@ const insertContactChunk = async (database: SqlDatabase, chunk: readonly Normali
              emails = CASE WHEN contacts.emails = '[]' THEN EXCLUDED.emails ELSE contacts.emails END,
              socials = CASE WHEN contacts.socials = '[]' THEN EXCLUDED.socials ELSE contacts.socials END,
              avatar = COALESCE(contacts.avatar, EXCLUDED.avatar)
-         WHERE contacts.emails = '[]' OR contacts.socials = '[]' OR contacts.avatar IS NULL
+         WHERE (contacts.emails = '[]' AND EXCLUDED.emails <> '[]')
+            OR (contacts.socials = '[]' AND EXCLUDED.socials <> '[]')
+            OR (contacts.avatar IS NULL AND EXCLUDED.avatar IS NOT NULL)
          RETURNING id`,
         params,
     );
