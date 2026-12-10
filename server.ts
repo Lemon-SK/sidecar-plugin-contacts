@@ -118,7 +118,7 @@ const ISO = (column: string): string =>
     `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 
 /** The `contacts` projection. The host's contacts bridge reads the bare column names, so they stay identical here. */
-const CONTACT_COLUMNS = `c.id, c.group_id, c.name, c.email, c.phone, c.mobile, c.role, c.notes,
+const CONTACT_COLUMNS = `c.id, c.group_id, c.name, c.email, c.emails, c.phone, c.mobile, c.role, c.notes, c.socials, c.avatar,
     g.name AS group_name,
     ${ISO('c.created_at')} AS created_at,
     ${ISO('c.updated_at')} AS updated_at`;
@@ -199,6 +199,7 @@ const contactUpdateSchema = z.object({
 }).strict();
 
 const importSchema = z.object({
+    afterGroupId: z.string().trim().max(64).optional(),
     afterContactId: z.string().trim().max(64).optional(),
 }).strict();
 
@@ -381,30 +382,48 @@ const listContacts = async (raw: unknown) => {
         params.push(groupId);
         where.push(`c.group_id = $${params.length}`);
     }
+    const offsetRaw = Number(queryValue(ctx, 'offset', 12));
+    const offset = Number.isFinite(offsetRaw) ? Math.max(0, Math.min(100_000, Math.trunc(offsetRaw))) : 0;
+    const limitRaw = Number(queryValue(ctx, 'limit', 12));
+    const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(MAX_LIST, Math.max(1, Math.trunc(limitRaw))) : 200;
+
     if (search.length > 0) {
         params.push(`%${search}%`);
         const index = params.length;
         where.push(`(c.name ILIKE $${index}
             OR coalesce(c.email, '') ILIKE $${index}
+            OR coalesce(c.emails, '') ILIKE $${index}
             OR coalesce(c.phone, '') ILIKE $${index}
             OR coalesce(c.mobile, '') ILIKE $${index}
             OR coalesce(c.role, '') ILIKE $${index})`);
     }
-    params.push(MAX_LIST);
+    params.push(limit + 1);
+    const limitIdx = params.length;
+    params.push(offset);
+    const offsetIdx = params.length;
 
     try {
-        const contacts = await database.query(
+        const rows = await database.query(
             `SELECT ${CONTACT_COLUMNS}
                FROM contacts c
                LEFT JOIN contact_groups g ON g.id = c.group_id
               ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
               ORDER BY c.name ASC, c.id ASC
-              LIMIT $${params.length}`,
+              LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
             params,
         );
+        const hasMore = rows.length > limit;
+        const contacts = hasMore ? rows.slice(0, limit) : rows;
         const groups = await readGroups(database);
         const ungrouped = await readUngrouped(database);
-        return ok({ contacts, groups, ungrouped, securityLevel: actorLevel(ctx.actor) });
+        return ok({
+            contacts,
+            groups,
+            ungrouped,
+            hasMore,
+            nextOffset: hasMore ? offset + contacts.length : null,
+            securityLevel: actorLevel(ctx.actor),
+        });
     } catch {
         return fail(503, 'unavailable');
     }
@@ -587,10 +606,13 @@ type NormalisedContact = {
     groupId: string | null;
     name: string;
     email: string | null;
+    emails: string;
     phone: string | null;
     mobile: string | null;
     role: string | null;
     notes: string | null;
+    socials: string;
+    avatar: string | null;
     createdAt: string | null;
     updatedAt: string | null;
 };
@@ -611,23 +633,38 @@ const normaliseLegacyGroup = (value: unknown): NormalisedGroup | null => {
     };
 };
 
-/** Maps one legacy contact row. The primary e-mail wins; the legacy `emails` array is a fallback only. */
+/** Maps one legacy contact row, preserving primary + additional e-mails, social links, and avatar URL. */
 const normaliseLegacyContact = (value: unknown): NormalisedContact | null => {
     if (!isRecord(value)) return null;
     const id = asRowId(value.id);
     const name = text(value.name, MAX_NAME).trim();
     if (!id || name.length === 0) return null;
-    const legacyEmails = Array.isArray(value.emails) ? value.emails : [];
+    const legacyEmails = Array.isArray(value.emails)
+        ? value.emails.map(normaliseEmail).filter((e): e is string => e !== null)
+        : [];
+    const primaryEmail = normaliseEmail(value.email) ?? legacyEmails[0] ?? null;
+    const allEmails = Array.from(new Set(primaryEmail ? [primaryEmail, ...legacyEmails] : legacyEmails)).slice(0, 12);
+    const rawSocials = Array.isArray(value.socials) ? value.socials : [];
+    const socials = rawSocials
+        .filter((s): s is Record<string, unknown> => isRecord(s) && typeof s.type === 'string' && typeof s.value === 'string')
+        .map(s => ({ type: s.type.trim().slice(0, 40), value: s.value.trim().slice(0, 300) }))
+        .filter(s => s.type.length > 0 && s.value.length > 0)
+        .slice(0, 16);
+    const avatarRaw = optionalText(value.avatar, 500);
+    const avatar = avatarRaw && (/^https?:\/\//i.test(avatarRaw) || avatarRaw.startsWith('/')) ? avatarRaw : null;
     const parentGroup = asRowId(value.groupId ?? value.group_id);
     return {
         id,
         groupId: parentGroup,
         name,
-        email: normaliseEmail(value.email) ?? normaliseEmail(legacyEmails[0]),
+        email: primaryEmail,
+        emails: JSON.stringify(allEmails),
         phone: optionalText(value.phone, MAX_PHONE),
         mobile: optionalText(value.mobile, MAX_PHONE),
         role: optionalText(value.role, MAX_ROLE),
         notes: optionalText(value.notes, MAX_NOTES),
+        socials: JSON.stringify(socials),
+        avatar,
         createdAt: timestamp(value.createdAt ?? value.created_at),
         updatedAt: timestamp(value.updatedAt ?? value.updated_at),
     };
@@ -662,17 +699,17 @@ const insertGroupChunk = async (database: SqlDatabase, chunk: readonly Normalise
 /** Inserts one chunk of contacts; a `group_id` that is not present in this plugin is dropped, never guessed. */
 const insertContactChunk = async (database: SqlDatabase, chunk: readonly NormalisedContact[]): Promise<number> => {
     const values = chunk.map((_, index) => {
-        const base = index * 10;
-        return `($${base + 1}, $${base + 2}::text, $${base + 3}, $${base + 4}::text, $${base + 5}::text,
-            $${base + 6}::text, $${base + 7}::text, $${base + 8}::text,
-            COALESCE($${base + 9}::timestamptz, now()), COALESCE($${base + 10}::timestamptz, now()))`;
+        const base = index * 13;
+        return `($${base + 1}, $${base + 2}::text, $${base + 3}, $${base + 4}::text, $${base + 5}::text, $${base + 6}::text,
+            $${base + 7}::text, $${base + 8}::text, $${base + 9}::text, $${base + 10}::text, $${base + 11}::text,
+            COALESCE($${base + 12}::timestamptz, now()), COALESCE($${base + 13}::timestamptz, now()))`;
     }).join(', ');
     const params = chunk.flatMap(contact => [
-        contact.id, contact.groupId, contact.name, contact.email, contact.phone, contact.mobile,
-        contact.role, contact.notes, contact.createdAt, contact.updatedAt,
+        contact.id, contact.groupId, contact.name, contact.email, contact.emails, contact.phone, contact.mobile,
+        contact.role, contact.notes, contact.socials, contact.avatar, contact.createdAt, contact.updatedAt,
     ]);
     const rows = await database.query(
-        `INSERT INTO contacts (id, group_id, name, email, phone, mobile, role, notes, created_at, updated_at)
+        `INSERT INTO contacts (id, group_id, name, email, emails, phone, mobile, role, notes, socials, avatar, created_at, updated_at)
          VALUES ${values}
          ON CONFLICT (id) DO NOTHING
          RETURNING id`,
@@ -698,8 +735,12 @@ const importLegacy = async (raw: unknown) => {
 
     const parsed = importSchema.safeParse(isRecord(ctx.body) ? ctx.body : {});
     if (!parsed.success) return fail(400, 'invalid_request');
-    let cursor: string | null = asRowId(parsed.data.afterContactId);
-    if (parsed.data.afterContactId !== undefined && cursor === null && parsed.data.afterContactId.length > 0) {
+    let groupCursor: string | null = asRowId(parsed.data.afterGroupId);
+    if (parsed.data.afterGroupId !== undefined && groupCursor === null && parsed.data.afterGroupId.length > 0) {
+        return fail(400, 'invalid_request');
+    }
+    let contactCursor: string | null = asRowId(parsed.data.afterContactId);
+    if (parsed.data.afterContactId !== undefined && contactCursor === null && parsed.data.afterContactId.length > 0) {
         return fail(400, 'invalid_request');
     }
 
@@ -711,14 +752,19 @@ const importLegacy = async (raw: unknown) => {
         for (let pageIndex = 0; pageIndex < 40; pageIndex++) {
             let exported: unknown;
             try {
-                exported = await reader(cursor ? { afterContactId: cursor } : undefined);
+                const req: { afterGroupId?: string; afterContactId?: string } = {};
+                if (groupCursor) req.afterGroupId = groupCursor;
+                if (contactCursor) req.afterContactId = contactCursor;
+                exported = await (reader as (opts?: { afterGroupId?: string; afterContactId?: string }) => Promise<unknown>)(
+                    groupCursor || contactCursor ? req : undefined,
+                );
             } catch (error) {
                 const code = isRecord(error) ? error.code : undefined;
                 return code === 'forbidden' ? fail(403, 'forbidden') : fail(503, 'unavailable');
             }
             const source = isRecord(exported) ? exported : {};
-            const rawGroups = Array.isArray(source.groups) ? source.groups.slice(0, MAX_IMPORT_GROUPS) : [];
-            const rawContacts = Array.isArray(source.contacts) ? source.contacts.slice(0, MAX_IMPORT_CONTACTS) : [];
+            const rawGroups = Array.isArray(source.groups) ? source.groups : [];
+            const rawContacts = Array.isArray(source.contacts) ? source.contacts : [];
 
             const groups: NormalisedGroup[] = [];
             const seenGroups = new Set<string>();
@@ -757,18 +803,29 @@ const importLegacy = async (raw: unknown) => {
             }));
             for (const chunk of chunked(linked, IMPORT_CHUNK)) importedContacts += await insertContactChunk(database, chunk);
 
-            const nextCursor = typeof source.nextAfterContactId === 'string' && source.nextAfterContactId.length > 0
+            const nextGroupCursor = typeof source.nextAfterGroupId === 'string' && source.nextAfterGroupId.length > 0
+                ? source.nextAfterGroupId : null;
+            const nextContactCursor = typeof source.nextAfterContactId === 'string' && source.nextAfterContactId.length > 0
                 ? source.nextAfterContactId : null;
-            if (source.truncated !== true || !nextCursor || nextCursor === cursor) {
-                cursor = null;
+            const progressed = nextGroupCursor !== groupCursor || nextContactCursor !== contactCursor;
+            if (source.truncated !== true || (!nextGroupCursor && !nextContactCursor) || !progressed) {
+                groupCursor = null;
+                contactCursor = null;
                 stillTruncated = false;
                 break;
             }
-            cursor = nextCursor;
+            groupCursor = nextGroupCursor;
+            contactCursor = nextContactCursor;
             stillTruncated = true;
         }
 
-        return ok({ importedGroups, importedContacts, truncated: stillTruncated, nextAfterContactId: cursor });
+        return ok({
+            importedGroups,
+            importedContacts,
+            truncated: stillTruncated,
+            nextAfterGroupId: groupCursor,
+            nextAfterContactId: contactCursor,
+        });
     } catch {
         return fail(503, 'unavailable');
     }

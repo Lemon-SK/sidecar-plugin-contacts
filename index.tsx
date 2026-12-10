@@ -33,15 +33,20 @@ type Group = {
     updated_at: string;
 };
 
+type ContactSocial = { type: string; value: string };
+
 type Contact = {
     id: string;
     group_id: string;
     name: string;
     email: string;
+    emails: string[];
     phone: string;
     mobile: string;
     role: string;
     notes: string;
+    socials: ContactSocial[];
+    avatar: string;
     group_name: string;
     created_at: string;
     updated_at: string;
@@ -131,6 +136,28 @@ const parseGroup = (value: unknown): Group | null => {
     };
 };
 
+const parseStringArray = (value: unknown): string[] => {
+    let raw = value;
+    if (typeof raw === 'string') {
+        try { raw = JSON.parse(raw); } catch { return []; }
+    }
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((v): v is string => typeof v === 'string' && v.trim().length > 0).slice(0, 12);
+};
+
+const parseSocials = (value: unknown): ContactSocial[] => {
+    let raw = value;
+    if (typeof raw === 'string') {
+        try { raw = JSON.parse(raw); } catch { return []; }
+    }
+    if (!Array.isArray(raw)) return [];
+    return raw
+        .filter((s): s is Record<string, unknown> => isRecord(s) && typeof s.type === 'string' && typeof s.value === 'string')
+        .map(s => ({ type: s.type.trim().slice(0, 40), value: s.value.trim().slice(0, 300) }))
+        .filter(s => s.type.length > 0 && s.value.length > 0)
+        .slice(0, 16);
+};
+
 const parseContact = (value: unknown): Contact | null => {
     if (!isRecord(value) || typeof value.id !== 'string' || typeof value.name !== 'string') return null;
     return {
@@ -138,10 +165,13 @@ const parseContact = (value: unknown): Contact | null => {
         group_id: asText(value.group_id, '', 64),
         name: value.name.slice(0, 160),
         email: asText(value.email, '', 200),
+        emails: parseStringArray(value.emails),
         phone: asText(value.phone, '', 40),
         mobile: asText(value.mobile, '', 40),
         role: asText(value.role, '', 120),
         notes: asText(value.notes, '', 2_000),
+        socials: parseSocials(value.socials),
+        avatar: asText(value.avatar, '', 500),
         group_name: asText(value.group_name, '', 120),
         created_at: asText(value.created_at, '', 40),
         updated_at: asText(value.updated_at, '', 40),
@@ -328,6 +358,9 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
     const [importing, setImporting] = useState(false);
     const [importError, setImportError] = useState<string | null>(null);
     const [importResult, setImportResult] = useState<ImportResult | null>(null);
+    const [hasMore, setHasMore] = useState(false);
+    const [nextOffset, setNextOffset] = useState<number | null>(null);
+    const [loadingMore, setLoadingMore] = useState(false);
 
     const securityLevel = serverLevel ?? (typeof actor?.securityLevel === 'string' ? actor.securityLevel : 'viewer');
     const canWrite = securityLevel !== 'viewer';
@@ -362,12 +395,37 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
             setContacts(parseContacts(body.contacts));
             setGroups(parseGroups(body.groups));
             setUngrouped(asCount(body.ungrouped));
+            setHasMore(body.hasMore === true);
+            setNextOffset(typeof body.nextOffset === 'number' ? body.nextOffset : null);
             setServerLevel(typeof body.securityLevel === 'string' ? body.securityLevel : null);
             setListLoading(false);
         });
 
         return () => { disposed = true; controller.abort(); };
     }, [base, selectedGroup, query, refreshToken]);
+
+    const loadMoreContacts = async () => {
+        if (loadingMore || !hasMore || nextOffset === null) return;
+        setLoadingMore(true);
+        const params = new URLSearchParams();
+        if (selectedGroup !== 'all') params.set('groupId', selectedGroup);
+        if (query.length > 0) params.set('q', query);
+        params.set('offset', String(nextOffset));
+        const result = await requestJson(`${base}/contacts?${params.toString()}`);
+        setLoadingMore(false);
+        if (!result.ok) {
+            setActionError(result.error);
+            return;
+        }
+        const body = isRecord(result.body) ? result.body : {};
+        const more = parseContacts(body.contacts);
+        setContacts(prev => {
+            const seen = new Set(prev.map(c => c.id));
+            return [...prev, ...more.filter(c => !seen.has(c.id))];
+        });
+        setHasMore(body.hasMore === true);
+        setNextOffset(typeof body.nextOffset === 'number' ? body.nextOffset : null);
+    };
 
     const totalContacts = useMemo(
         () => ungrouped + groups.reduce((sum, group) => sum + group.contact_count, 0),
@@ -504,13 +562,17 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
         setImporting(true);
         setImportError(null);
         setImportResult(null);
-        let cursor: string | null = null;
+        let groupCursor: string | null = null;
+        let contactCursor: string | null = null;
         let totalGroups = 0;
         let totalContacts = 0;
         while (true) {
+            const payload: Record<string, string> = {};
+            if (groupCursor) payload.afterGroupId = groupCursor;
+            if (contactCursor) payload.afterContactId = contactCursor;
             const result = await requestJson(`${base}/import-legacy`, {
                 method: 'POST',
-                body: cursor ? { afterContactId: cursor } : {},
+                body: payload,
             });
             if (!result.ok) {
                 setImporting(false);
@@ -524,15 +586,19 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
             const body = isRecord(result.body) ? result.body : {};
             totalGroups += asCount(body.importedGroups);
             totalContacts += asCount(body.importedContacts);
-            const nextCursor = typeof body.nextAfterContactId === 'string' && body.nextAfterContactId.length > 0
+            const nextGroupCursor = typeof body.nextAfterGroupId === 'string' && body.nextAfterGroupId.length > 0
+                ? body.nextAfterGroupId : null;
+            const nextContactCursor = typeof body.nextAfterContactId === 'string' && body.nextAfterContactId.length > 0
                 ? body.nextAfterContactId : null;
-            if (body.truncated !== true || !nextCursor || nextCursor === cursor) {
+            const progressed = nextGroupCursor !== groupCursor || nextContactCursor !== contactCursor;
+            if (body.truncated !== true || (!nextGroupCursor && !nextContactCursor) || !progressed) {
                 setImporting(false);
                 setImportResult({ groups: totalGroups, contacts: totalContacts, truncated: body.truncated === true });
                 refresh();
                 return;
             }
-            cursor = nextCursor;
+            groupCursor = nextGroupCursor;
+            contactCursor = nextContactCursor;
         }
     };
 
@@ -840,6 +906,20 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                                                 </span>
                                             ) : null}
                                         </div>
+                                        {(contact.emails.filter(e => e !== contact.email).length > 0 || contact.socials.length > 0) ? (
+                                            <div className="mt-1.5 flex flex-wrap gap-2 text-[11px] text-zinc-500">
+                                                {contact.emails.filter(e => e !== contact.email).map(extra => (
+                                                    <a key={extra} href={`mailto:${extra}`} className="underline decoration-zinc-400 underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">
+                                                        {extra}
+                                                    </a>
+                                                ))}
+                                                {contact.socials.map((s, idx) => (
+                                                    <span key={`${s.type}-${idx}`} className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                                                        {s.type}: {s.value}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        ) : null}
                                         <p className="mt-1.5 text-[10px] text-zinc-400">
                                             Updated {formatWhen(contact.updated_at)}
                                             {contact.group_name.length > 0 ? ` · ${contact.group_name}` : ''}
@@ -849,6 +929,19 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                             })}
                         </ul>
                     )}
+
+                    {hasMore ? (
+                        <div className="flex justify-center pt-1">
+                            <button
+                                type="button"
+                                className={SECONDARY_BUTTON}
+                                onClick={() => void loadMoreContacts()}
+                                disabled={loadingMore}
+                            >
+                                {loadingMore ? 'Loading more…' : 'Load more contacts'}
+                            </button>
+                        </div>
+                    ) : null}
 
                     <p className="text-[10px] text-zinc-400">
                         {totalContacts} contact{totalContacts === 1 ? '' : 's'} · {groups.length} organization{groups.length === 1 ? '' : 's'}

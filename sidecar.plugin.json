@@ -2,7 +2,7 @@
   "id": "plugin.contacts",
   "name": "Contacts",
   "description": "Shared client organizations and contacts directory with search, group filters, dashboard summary widget, and one-click legacy import.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "sidecarCompat": "^1.1.0",
   "defaultState": "disabled",
   "permissions": ["read", "write"],
