@@ -81,18 +81,16 @@ const DEFAULT_API_BASE = '/api/p/plugin.contacts';
 const GROUP_TYPE_VALUES: readonly GroupType[] = ['Company', 'Department', 'Other'];
 const GROUP_TYPE_LABELS: Record<GroupType, string> = { Company: 'Company', Department: 'Department', Other: 'Other' };
 const GROUP_TYPE_BADGES: Record<GroupType, string> = {
-    Company: 'border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400',
-    Department: 'border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300',
-    Other: 'border-zinc-300 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300',
+    Company: 'rounded-full bg-zinc-200 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300',
+    Department: 'rounded-full bg-zinc-200 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300',
+    Other: 'rounded-full bg-zinc-200 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300',
 };
 
-const CARD = 'rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#111114]';
-const SUB_CARD = 'rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900';
 const INPUT = 'app-control w-full px-3 py-2 text-sm';
 const LABEL = 'text-xs font-medium text-zinc-700 dark:text-zinc-300';
-const PRIMARY_BUTTON = 'app-primary-button text-xs';
-const SECONDARY_BUTTON = 'app-secondary-button text-xs';
-const DANGER_BUTTON = 'app-danger-button text-xs';
+const PRIMARY_BUTTON = 'app-primary-button app-touch-target text-xs';
+const SECONDARY_BUTTON = 'app-secondary-button app-touch-target text-xs';
+const DANGER_BUTTON = 'app-danger-button app-touch-target text-xs';
 
 const ERROR_COPY: Record<string, string> = {
     invalid_request: 'That request was not valid. Check the fields and try again.',
@@ -274,7 +272,7 @@ const emptyContactDraft = (groupId: string): ContactDraft => ({
 /* -------------------------------------------------------------------------- */
 
 const Badge = ({ children, className }: { children: ReactNode; className: string }) => (
-    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4 ${className}`}>
+    <span className={`inline-flex items-center ${className}`}>
         {children}
     </span>
 );
@@ -290,9 +288,11 @@ const Field = ({ label, htmlFor, children }: { label: string; htmlFor?: string; 
     </div>
 );
 
-const Icon = ({ path, className = 'h-4 w-4' }: { path: string; className?: string }) => (
+const Icon = ({ path, size = 16, className = 'h-4 w-4' }: { path: string; size?: number; className?: string }) => (
     <svg
         aria-hidden="true"
+        width={size}
+        height={size}
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -305,20 +305,9 @@ const Icon = ({ path, className = 'h-4 w-4' }: { path: string; className?: strin
     </svg>
 );
 
-const PlusIcon = () => <Icon path="M12 5v14M5 12h14" className="h-3.5 w-3.5" />;
 const SearchIcon = () => <Icon path="M21 21l-4.3-4.3M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z" className="h-4 w-4" />;
-const TrashIcon = () => <Icon path="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" className="h-3.5 w-3.5" />;
-const PencilIcon = () => <Icon path="M4 20h4L20 8a2.8 2.8 0 0 0-4-4L4 16v4ZM14 6l4 4" className="h-3.5 w-3.5" />;
-const DownloadIcon = () => <Icon path="M12 3v12M7 10l5 5 5-5M4 21h16" className="h-3.5 w-3.5" />;
-const MailIcon = () => <Icon path="M4 6h16v12H4zM4 7l8 6 8-6" className="h-3.5 w-3.5" />;
-const PhoneIcon = () => <Icon path="M6 3h3l2 5-2 1a12 12 0 0 0 6 6l1-2 5 2v3a2 2 0 0 1-2 2A17 17 0 0 1 4 5a2 2 0 0 1 2-2Z" className="h-3.5 w-3.5" />;
-const MobileIcon = () => <Icon path="M7 3h10v18H7zM11 18h2" className="h-3.5 w-3.5" />;
-const BuildingIcon = () => (
-    <Icon path="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 9h4a1 1 0 0 1 1 1v11M8 8h3M8 12h3M8 16h3" className="h-4 w-4" />
-);
-const UsersIcon = () => (
-    <Icon path="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" className="h-4 w-4" />
-);
+const TrashIcon = () => <Icon path="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" size={14} className="h-3.5 w-3.5" />;
+const PencilIcon = () => <Icon path="M4 20h4L20 8a2.8 2.8 0 0 0-4-4L4 16v4ZM14 6l4 4" size={14} className="h-3.5 w-3.5" />;
 
 /* -------------------------------------------------------------------------- */
 /* Contacts page                                                              */
@@ -448,12 +437,6 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
         () => ungrouped + groups.reduce((sum, group) => sum + group.contact_count, 0),
         [groups, ungrouped],
     );
-
-    const selectedGroupName = useMemo(() => {
-        if (selectedGroup === 'all') return 'All contacts';
-        if (selectedGroup === 'ungrouped') return 'Ungrouped';
-        return groups.find(group => group.id === selectedGroup)?.name ?? 'Contacts';
-    }, [groups, selectedGroup]);
 
     /* ------------------------------ writes -------------------------------- */
 
@@ -621,7 +604,23 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
 
     /* ------------------------------ render -------------------------------- */
 
-    const filterRow = (id: string, label: string, count: number) => {
+    const ungroupedContacts = contacts.filter(contact => contact.group_id.length === 0 || !groups.some(group => group.id === contact.group_id));
+    type CardModel = { key: string; group: Group | null; items: Contact[] };
+    const cards: CardModel[] = [];
+    if (selectedGroup === 'all') {
+        for (const group of groups) {
+            const items = contacts.filter(contact => contact.group_id === group.id);
+            if (items.length > 0 || query.length === 0) cards.push({ key: group.id, group, items });
+        }
+        if (ungroupedContacts.length > 0) cards.push({ key: 'ungrouped', group: null, items: ungroupedContacts });
+    } else if (selectedGroup === 'ungrouped') {
+        cards.push({ key: 'ungrouped', group: null, items: contacts });
+    } else {
+        const group = groups.find(entry => entry.id === selectedGroup) ?? null;
+        if (group) cards.push({ key: group.id, group, items: contacts });
+    }
+
+    const pill = (id: string, label: string, count: number) => {
         const active = selectedGroup === id;
         return (
             <button
@@ -629,357 +628,312 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                 type="button"
                 onClick={() => setSelectedGroup(id)}
                 aria-pressed={active}
-                className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
                     active
-                        ? 'border-blue-500/30 bg-blue-500/5 font-medium text-blue-700 dark:text-blue-300'
-                        : 'border-transparent text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900'
+                        ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300'
+                        : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
                 }`}
             >
                 <span className="truncate">{label}</span>
-                <span className="shrink-0 text-[10px] text-zinc-400">{count}</span>
+                <span className="text-[10px] opacity-70">{count}</span>
             </button>
         );
     };
 
-    return (
-        <section className="app-panel flex flex-col gap-4 p-4 sm:p-5" data-plugin-page="contacts-home">
-            <style>{`
-[data-contacts-split]{display:grid;gap:1rem;align-items:start;grid-template-columns:minmax(0,1fr);}
-@media (min-width:1024px){[data-contacts-split]{grid-template-columns:minmax(0,17rem) minmax(0,1fr);}}
-[data-contacts-scroll]{max-height:calc(100vh - 20rem);overflow-y:auto;}
-`}</style>
-
-            <section className={`${CARD} p-4 sm:p-5`}>
-                <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="flex min-w-0 flex-col gap-1">
-                        <p className="app-eyebrow flex items-center gap-1.5">
-                            <UsersIcon /> Contacts
-                        </p>
-                        <h1 className="app-title">Client directory</h1>
-                        <p className="app-subtitle">
-                            Shared organizations and contacts for the whole team, searchable and grouped by company.
-                            {!canWrite ? ' Your account has read-only access.' : ''}
-                        </p>
+    const renderContactRow = (contact: Contact) => {
+        const mail = mailHref(contact.email);
+        const phone = telHref(contact.phone);
+        const mobile = telHref(contact.mobile);
+        return (
+            <li key={contact.id} className="p-3 hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
+                <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-sm font-semibold text-zinc-500 dark:bg-zinc-700 dark:text-zinc-300">
+                            {initials(contact.name)}
+                        </span>
+                        <div className="min-w-0">
+                            <p className="truncate font-medium text-zinc-900 dark:text-zinc-100">{contact.name}</p>
+                            {contact.role.length > 0 ? (
+                                <p className="truncate text-xs text-zinc-500">{contact.role}</p>
+                            ) : null}
+                            <div className="mt-1 flex flex-col gap-0.5 text-xs">
+                                {mail ? (
+                                    <a href={mail} className="truncate text-blue-600 hover:underline dark:text-blue-400">{contact.email}</a>
+                                ) : contact.email.length > 0 ? (
+                                    <span className="truncate text-zinc-500">{contact.email}</span>
+                                ) : null}
+                                {phone ? (
+                                    <a href={phone} className="text-blue-600 hover:underline dark:text-blue-400">{contact.phone}</a>
+                                ) : null}
+                                {mobile ? (
+                                    <a href={mobile} className="text-blue-600 hover:underline dark:text-blue-400">{contact.mobile}</a>
+                                ) : null}
+                            </div>
+                            {(contact.emails.filter(e => e !== contact.email).length > 0 || contact.socials.length > 0) ? (
+                                <div className="mt-1 flex flex-wrap gap-2 text-[11px] text-zinc-500">
+                                    {contact.emails.filter(e => e !== contact.email).map(extra => (
+                                        <a key={extra} href={`mailto:${extra}`} className="underline decoration-zinc-400 underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">
+                                            {extra}
+                                        </a>
+                                    ))}
+                                    {contact.socials.map((social, idx) => (
+                                        <span key={`${social.type}-${idx}`} className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                                            {social.type}: {social.value}
+                                        </span>
+                                    ))}
+                                </div>
+                            ) : null}
+                            {contact.notes.length > 0 ? (
+                                <p className="mt-1 line-clamp-2 text-[11px] leading-5 text-zinc-500">{contact.notes}</p>
+                            ) : null}
+                        </div>
                     </div>
-                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {canWrite ? (
+                        <span className="flex shrink-0 items-center gap-1">
+                            <button
+                                type="button"
+                                data-requires-write
+                                className="rounded-md p-1 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                                onClick={() => openEditContact(contact)}
+                                aria-label={`Edit ${contact.name}`}
+                            >
+                                <PencilIcon />
+                            </button>
+                            <button
+                                type="button"
+                                data-requires-write
+                                className="rounded-md p-1 text-zinc-400 transition hover:bg-red-500/10 hover:text-red-600"
+                                onClick={() => {
+                                    setContactError(null);
+                                    setConfirmDeleteContact(false);
+                                    setContactEditor(contactDraft(contact));
+                                }}
+                                aria-label={`Delete ${contact.name}`}
+                            >
+                                <TrashIcon />
+                            </button>
+                        </span>
+                    ) : null}
+                </div>
+            </li>
+        );
+    };
+
+    return (
+        <div className="space-y-8" data-plugin-page="contacts-home">
+            <section className="app-panel flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="min-w-0">
+                    <p className="app-section-label">Directory summary</p>
+                    <p className="mt-1 text-sm text-zinc-500" data-contacts-count>
+                        {listLoading
+                            ? 'Loading…'
+                            : `${totalContacts} ${totalContacts === 1 ? 'contact' : 'contacts'} in ${groups.length} ${groups.length === 1 ? 'organization' : 'organizations'}${query.length > 0 ? ` · ${contacts.length} found` : ''}${!canWrite ? ' · read-only access' : ''}`}
+                    </p>
+                </div>
+                <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:w-auto">
+                    <div className="relative w-full sm:w-64">
+                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"><SearchIcon /></span>
+                        <label className="sr-only" htmlFor="contacts-search">Search contacts</label>
+                        <input
+                            id="contacts-search"
+                            type="search"
+                            className="app-control h-10 w-full pl-9 pr-3 text-sm"
+                            placeholder="Search name, e-mail, phone or role…"
+                            value={searchInput}
+                            onChange={event => setSearchInput(event.target.value)}
+                        />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        {canWrite ? (
+                            <button type="button" className="app-primary-button app-touch-target" data-requires-write onClick={openCreateGroup}>
+                                New group
+                            </button>
+                        ) : null}
+                        {canWrite ? (
+                            <button type="button" className="app-primary-button app-touch-target" data-requires-write onClick={openCreateContact}>
+                                New contact
+                            </button>
+                        ) : null}
                         {isAdmin ? (
                             <button
                                 type="button"
-                                className={SECONDARY_BUTTON}
+                                className="app-secondary-button app-touch-target"
+                                data-requires-write
                                 onClick={() => void importLegacy()}
                                 disabled={importing}
                             >
-                                <DownloadIcon /> {importing ? 'Importing…' : 'Import legacy contacts'}
-                            </button>
-                        ) : null}
-                        {canWrite ? (
-                            <button type="button" className={PRIMARY_BUTTON} onClick={openCreateContact}>
-                                <PlusIcon /> New Contact
+                                {importing ? 'Importing…' : 'Import legacy'}
                             </button>
                         ) : null}
                     </div>
-                </header>
-
-                {importError ? (
-                    <p role="alert" className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-xs leading-5 text-red-700 dark:text-red-300">
-                        Legacy import failed: {errorCopy(importError)}
-                    </p>
-                ) : null}
-                {importResult ? (
-                    <p className="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-xs leading-5 text-emerald-700 dark:text-emerald-300">
-                        Imported {importResult.groups} organization{importResult.groups === 1 ? '' : 's'} and{' '}
-                        {importResult.contacts} contact{importResult.contacts === 1 ? '' : 's'}.
-                        {importResult.truncated ? ' The legacy export was truncated; run the import again to continue.' : ''}
-                    </p>
-                ) : null}
-                {actionError ? (
-                    <p role="alert" className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-xs leading-5 text-red-700 dark:text-red-300">
-                        {errorCopy(actionError)}
-                    </p>
-                ) : null}
-                {notice ? (
-                    <p className="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-xs leading-5 text-emerald-700 dark:text-emerald-300">
-                        {notice}
-                    </p>
-                ) : null}
+                </div>
             </section>
 
-            <div data-contacts-split>
-                <aside className={`${CARD} flex min-w-0 flex-col gap-3 p-3`} data-contacts-groups>
-                    <div className="flex items-center justify-between px-1">
-                        <p className="app-section-label">Organizations</p>
-                        {canWrite ? (
-                            <button
-                                type="button"
-                                className="rounded-md p-1 text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                                onClick={openCreateGroup}
-                                aria-label="New organization"
-                                title="New organization"
-                            >
-                                <PlusIcon />
-                            </button>
-                        ) : null}
-                    </div>
+            {importError ? (
+                <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-xs leading-5 text-red-700 dark:text-red-300">
+                    Legacy import failed: {errorCopy(importError)}
+                </p>
+            ) : null}
+            {importResult ? (
+                <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-xs leading-5 text-emerald-700 dark:text-emerald-300">
+                    Imported {importResult.groups} organization{importResult.groups === 1 ? '' : 's'} and{' '}
+                    {importResult.contacts} contact{importResult.contacts === 1 ? '' : 's'}.
+                    {importResult.truncated ? ' The legacy export was truncated; run the import again to continue.' : ''}
+                </p>
+            ) : null}
+            {actionError ? (
+                <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-xs leading-5 text-red-700 dark:text-red-300">
+                    {errorCopy(actionError)}
+                </p>
+            ) : null}
+            {notice ? (
+                <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-xs leading-5 text-emerald-700 dark:text-emerald-300">
+                    {notice}
+                </p>
+            ) : null}
 
-                    <div className="flex flex-col gap-0.5">
-                        {filterRow('all', 'All contacts', totalContacts)}
-                        {filterRow('ungrouped', 'Ungrouped', ungrouped)}
-                    </div>
-
-                    <div className="border-t border-zinc-200 dark:border-zinc-800" />
-
-                    {groups.length === 0 ? (
-                        <p className="px-1 text-[11px] leading-5 text-zinc-500">
-                            No organizations yet.{canWrite ? ' Add the first one above.' : ''}
-                        </p>
-                    ) : (
-                        <ul className="flex flex-col gap-0.5">
-                            {groups.map(group => (
-                                <li key={group.id} className="group flex items-center gap-1">
-                                    <span className="min-w-0 flex-1">
-                                        {filterRow(group.id, group.name, group.contact_count)}
-                                    </span>
-                                    {canWrite ? (
-                                        <span className="flex shrink-0 items-center">
-                                            <button
-                                                type="button"
-                                                className="rounded-md p-1 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-                                                onClick={() => openEditGroup(group)}
-                                                aria-label={`Edit ${group.name}`}
-                                                title="Edit organization"
-                                            >
-                                                <PencilIcon />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="rounded-md p-1 text-zinc-400 transition hover:bg-red-500/10 hover:text-red-600"
-                                                onClick={() => setConfirmDeleteGroupId(group.id)}
-                                                aria-label={`Delete ${group.name}`}
-                                                title="Delete organization"
-                                            >
-                                                <TrashIcon />
-                                            </button>
-                                        </span>
-                                    ) : null}
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-
-                    {confirmDeleteGroupId ? (
-                        <div className="rounded-lg border border-red-500/30 bg-red-500/5 px-2.5 py-2">
-                            <p className="text-[11px] leading-5 text-red-700 dark:text-red-300">
-                                Delete this organization? Its contacts stay, ungrouped.
-                            </p>
-                            <div className="mt-2 flex gap-2">
-                                <button
-                                    type="button"
-                                    className={DANGER_BUTTON}
-                                    onClick={() => void removeGroup(confirmDeleteGroupId)}
-                                    disabled={groupSaving}
-                                >
-                                    Delete
-                                </button>
-                                <button
-                                    type="button"
-                                    className={SECONDARY_BUTTON}
-                                    onClick={() => setConfirmDeleteGroupId(null)}
-                                    disabled={groupSaving}
-                                >
-                                    Cancel
-                                </button>
-                            </div>
-                        </div>
-                    ) : null}
-                </aside>
-
-                <section className={`${CARD} flex min-w-0 flex-col gap-3 p-3 sm:p-4`}>
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex min-w-0 flex-1 items-center gap-2">
-                            <span className="shrink-0 text-zinc-400"><SearchIcon /></span>
-                            <label className="sr-only" htmlFor="contacts-search">Search contacts</label>
-                            <input
-                                id="contacts-search"
-                                type="search"
-                                className={INPUT}
-                                placeholder="Search name, e-mail, phone or role…"
-                                value={searchInput}
-                                onChange={event => setSearchInput(event.target.value)}
-                            />
-                        </div>
-                        <p className="shrink-0 text-[11px] text-zinc-500" data-contacts-count>
-                            {listLoading
-                                ? 'Loading…'
-                                : `${contacts.length} ${contacts.length === 1 ? 'contact' : 'contacts'}${query.length > 0 ? ' found' : ''}`}
-                        </p>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-2 dark:border-zinc-800">
-                        <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{selectedGroupName}</h2>
-                        {canWrite ? (
-                            <button type="button" className={SECONDARY_BUTTON} onClick={openCreateContact}>
-                                <PlusIcon /> Add contact
-                            </button>
-                        ) : null}
-                    </div>
-
-                    {listError ? (
-                        <p role="alert" className="app-panel-muted px-2.5 py-3 text-xs leading-5 text-red-600 dark:text-red-400">
-                            {errorCopy(listError)}
-                        </p>
-                    ) : listLoading ? (
-                        <p className="p-6 text-center text-xs leading-5 text-zinc-500">Loading contacts…</p>
-                    ) : contacts.length === 0 ? (
-                        <div className="app-panel-muted px-3 py-6 text-center">
-                            <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">No contacts here</p>
-                            <p className="mt-1 text-[11px] leading-5 text-zinc-500">
-                                {query.length > 0
-                                    ? 'Nothing matches this search.'
-                                    : canWrite ? 'Add the first contact for this organization.' : 'Nothing has been added yet.'}
-                            </p>
-                        </div>
-                    ) : (
-                        <ul className="flex flex-col gap-1.5" data-contacts-scroll data-contacts-list>
-                            {contacts.map(contact => {
-                                const mail = mailHref(contact.email);
-                                const phone = telHref(contact.phone);
-                                const mobile = telHref(contact.mobile);
-                                return (
-                                    <li
-                                        key={contact.id}
-                                        className="rounded-xl border border-zinc-200 px-3 py-2.5 transition hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700"
-                                    >
-                                        <div className="flex items-start justify-between gap-3">
-                                            <div className="flex min-w-0 items-start gap-2.5">
-                                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-500 dark:bg-zinc-800 dark:text-zinc-300">
-                                                    {initials(contact.name)}
-                                                </span>
-                                                <div className="min-w-0">
-                                                    <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                                                        {contact.name}
-                                                    </p>
-                                                    <div className="mt-1 flex flex-wrap items-center gap-1">
-                                                        {contact.role.length > 0 ? (
-                                                            <Badge className="border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300">
-                                                                {contact.role}
-                                                            </Badge>
-                                                        ) : null}
-                                                        {contact.group_name.length > 0 ? (
-                                                            <Badge className="border-zinc-300 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                                                                {contact.group_name}
-                                                            </Badge>
-                                                        ) : (
-                                                            <Badge className="border-zinc-200 bg-zinc-50 text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
-                                                                Ungrouped
-                                                            </Badge>
-                                                        )}
-                                                    </div>
-                                                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-                                                        {mail ? (
-                                                            <a href={mail} className="inline-flex items-center gap-1 text-blue-600 underline-offset-2 hover:underline dark:text-blue-400">
-                                                                <MailIcon /> {contact.email}
-                                                            </a>
-                                                        ) : contact.email.length > 0 ? (
-                                                            <span className="inline-flex items-center gap-1 text-zinc-500"><MailIcon /> {contact.email}</span>
-                                                        ) : null}
-                                                        {phone ? (
-                                                            <a href={phone} className="inline-flex items-center gap-1 text-zinc-600 underline-offset-2 hover:underline dark:text-zinc-300">
-                                                                <PhoneIcon /> {contact.phone}
-                                                            </a>
-                                                        ) : null}
-                                                        {mobile ? (
-                                                            <a href={mobile} className="inline-flex items-center gap-1 text-zinc-600 underline-offset-2 hover:underline dark:text-zinc-300">
-                                                                <MobileIcon /> {contact.mobile}
-                                                            </a>
-                                                        ) : null}
-                                                    </div>
-                                                    {contact.notes.length > 0 ? (
-                                                        <p className="mt-1 line-clamp-2 text-[11px] leading-5 text-zinc-500">{contact.notes}</p>
-                                                    ) : null}
-                                                </div>
-                                            </div>
-                                            {canWrite ? (
-                                                <span className="flex shrink-0 items-center gap-1">
-                                                    <button
-                                                        type="button"
-                                                        className="rounded-md p-1 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-                                                        onClick={() => openEditContact(contact)}
-                                                        aria-label={`Edit ${contact.name}`}
-                                                    >
-                                                        <PencilIcon />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className="rounded-md p-1 text-zinc-400 transition hover:bg-red-500/10 hover:text-red-600"
-                                                        onClick={() => {
-                                                            setContactError(null);
-                                                            setConfirmDeleteContact(false);
-                                                            setContactEditor(contactDraft(contact));
-                                                        }}
-                                                        aria-label={`Delete ${contact.name}`}
-                                                    >
-                                                        <TrashIcon />
-                                                    </button>
-                                                </span>
-                                            ) : null}
-                                        </div>
-                                        {(contact.emails.filter(e => e !== contact.email).length > 0 || contact.socials.length > 0) ? (
-                                            <div className="mt-1.5 flex flex-wrap gap-2 text-[11px] text-zinc-500">
-                                                {contact.emails.filter(e => e !== contact.email).map(extra => (
-                                                    <a key={extra} href={`mailto:${extra}`} className="underline decoration-zinc-400 underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">
-                                                        {extra}
-                                                    </a>
-                                                ))}
-                                                {contact.socials.map((s, idx) => (
-                                                    <span key={`${s.type}-${idx}`} className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                                                        {s.type}: {s.value}
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        ) : null}
-                                        <p className="mt-1.5 text-[10px] text-zinc-400">
-                                            Updated {formatWhen(contact.updated_at)}
-                                            {contact.group_name.length > 0 ? ` · ${contact.group_name}` : ''}
-                                        </p>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    )}
-
-                    {hasMore ? (
-                        <div className="flex justify-center pt-1">
-                            <button
-                                type="button"
-                                className={SECONDARY_BUTTON}
-                                onClick={() => void loadMoreContacts()}
-                                disabled={loadingMore}
-                            >
-                                {loadingMore ? 'Loading more…' : 'Load more contacts'}
-                            </button>
-                        </div>
-                    ) : null}
-
-                    <p className="text-[10px] text-zinc-400">
-                        {totalContacts} contact{totalContacts === 1 ? '' : 's'} · {groups.length} organization{groups.length === 1 ? '' : 's'}
-                    </p>
-                </section>
+            <div className="flex flex-wrap gap-1.5" data-contacts-groups>
+                {pill('all', 'All', totalContacts)}
+                {pill('ungrouped', 'Ungrouped', ungrouped)}
+                {groups.map(group => pill(group.id, group.name, group.contact_count))}
             </div>
+
+            {confirmDeleteGroupId ? (
+                <div className="rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-2">
+                    <p className="text-xs leading-5 text-red-700 dark:text-red-300">
+                        Delete this organization? Its contacts stay, ungrouped.
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                        <button
+                            type="button"
+                            className={DANGER_BUTTON}
+                            data-requires-write
+                            onClick={() => void removeGroup(confirmDeleteGroupId)}
+                            disabled={groupSaving}
+                        >
+                            Delete
+                        </button>
+                        <button
+                            type="button"
+                            className={SECONDARY_BUTTON}
+                            onClick={() => setConfirmDeleteGroupId(null)}
+                            disabled={groupSaving}
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+            ) : null}
+
+            {listError ? (
+                <p role="alert" className="app-panel-muted px-3 py-3 text-sm text-red-600 dark:text-red-400">
+                    {errorCopy(listError)}
+                </p>
+            ) : listLoading ? (
+                <p className="app-empty-state">Loading contacts…</p>
+            ) : cards.length === 0 ? (
+                <div className="app-empty-state">
+                    <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">No contacts here</p>
+                    <p className="mt-1 text-xs leading-5 text-zinc-500">
+                        {query.length > 0
+                            ? 'Nothing matches this search.'
+                            : canWrite ? 'Create a group or add the first contact.' : 'Nothing has been added yet.'}
+                    </p>
+                </div>
+            ) : (
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3" data-contacts-list>
+                    {cards.map(card => (
+                        <article key={card.key} className="app-panel app-panel-interactive flex flex-col overflow-hidden">
+                            <header className="flex items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-[#0d0d0f]">
+                                <div className="flex min-w-0 items-center gap-2">
+                                    <h3 className="truncate text-lg font-bold text-zinc-900 dark:text-zinc-100">
+                                        {card.group ? card.group.name : 'Ungrouped'}
+                                    </h3>
+                                    {card.group ? <GroupTypeBadge type={card.group.type} /> : null}
+                                </div>
+                                {canWrite && card.group ? (
+                                    <span className="flex shrink-0 items-center gap-1">
+                                        <button
+                                            type="button"
+                                            data-requires-write
+                                            className="rounded-md p-1 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                                            onClick={() => openEditGroup(card.group as Group)}
+                                            aria-label={`Edit ${card.group.name}`}
+                                            title="Edit organization"
+                                        >
+                                            <PencilIcon />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            data-requires-write
+                                            className="rounded-md p-1 text-zinc-400 transition hover:bg-red-500/10 hover:text-red-600"
+                                            onClick={() => setConfirmDeleteGroupId((card.group as Group).id)}
+                                            aria-label={`Delete ${card.group.name}`}
+                                            title="Delete organization"
+                                        >
+                                            <TrashIcon />
+                                        </button>
+                                    </span>
+                                ) : null}
+                            </header>
+                            {card.items.length === 0 ? (
+                                <p className="flex-1 p-4 text-sm text-zinc-500">
+                                    {card.group && card.group.contact_count > 0 && hasMore
+                                        ? `${card.group.contact_count} contact${card.group.contact_count === 1 ? '' : 's'} — click Load more below to view.`
+                                        : 'No contacts yet.'}
+                                </p>
+                            ) : (
+                                <ul className="flex-1 divide-y divide-zinc-200 dark:divide-zinc-800">
+                                    {card.items.map(renderContactRow)}
+                                </ul>
+                            )}
+                            {canWrite ? (
+                                <footer className="bg-zinc-50/50 p-2 dark:bg-zinc-900/30">
+                                    <button
+                                        type="button"
+                                        data-requires-write
+                                        className="w-full rounded-lg px-3 py-2 text-xs font-medium text-blue-600 transition hover:bg-zinc-100 dark:text-blue-400 dark:hover:bg-zinc-800"
+                                        onClick={() => {
+                                            setContactError(null);
+                                            setConfirmDeleteContact(false);
+                                            setContactEditor(emptyContactDraft(card.group ? card.group.id : ''));
+                                        }}
+                                    >
+                                        + Add Contact
+                                    </button>
+                                </footer>
+                            ) : null}
+                        </article>
+                    ))}
+                </div>
+            )}
+
+            {hasMore ? (
+                <div className="flex justify-center">
+                    <button
+                        type="button"
+                        className="app-secondary-button app-touch-target"
+                        onClick={() => void loadMoreContacts()}
+                        disabled={loadingMore}
+                    >
+                        {loadingMore ? 'Loading more…' : 'Load more contacts'}
+                    </button>
+                </div>
+            ) : null}
 
             {contactEditor ? (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="contacts-editor-title">
                     <button
                         type="button"
                         aria-label="Close contact dialog"
-                        className="absolute inset-0"
-                        style={{ backgroundColor: 'rgba(9, 9, 11, 0.6)' }}
+                        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
                         onClick={() => setContactEditor(null)}
                     />
-                    <div className={`${CARD} relative my-auto max-h-[90vh] w-full max-w-lg overflow-y-auto p-5 shadow-2xl`}>
-                        <h2 id="contacts-editor-title" className="app-title">
+                    <div className="app-panel relative my-auto max-h-[90vh] w-full max-w-lg overflow-y-auto p-5 shadow-2xl">
+                        <h2 id="contacts-editor-title" className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                             {contactEditor.id === null ? 'New contact' : 'Edit contact'}
                         </h2>
-                        <p className="app-subtitle">
+                        <p className="mt-1 text-sm text-zinc-500">
                             {contactEditor.id === null
                                 ? 'Add a person to the shared client directory.'
                                 : `Update ${contactEditor.name || 'this contact'}.`}
@@ -1084,7 +1038,7 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                                     <span className="text-xs text-red-700 dark:text-red-300">
                                         Delete {contactEditor.name || 'this contact'}?
                                     </span>
-                                    <button type="button" className={DANGER_BUTTON} onClick={() => void removeContact()} disabled={contactSaving}>
+                                    <button type="button" className={DANGER_BUTTON} data-requires-write onClick={() => void removeContact()} disabled={contactSaving}>
                                         Delete contact
                                     </button>
                                     <button type="button" className={SECONDARY_BUTTON} onClick={() => setConfirmDeleteContact(false)} disabled={contactSaving}>
@@ -1106,7 +1060,7 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                             <button type="button" className={SECONDARY_BUTTON} onClick={() => setContactEditor(null)} disabled={contactSaving}>
                                 Cancel
                             </button>
-                            <button type="button" className={PRIMARY_BUTTON} onClick={() => void saveContact()} disabled={contactSaving}>
+                            <button type="button" className={PRIMARY_BUTTON} data-requires-write onClick={() => void saveContact()} disabled={contactSaving}>
                                 {contactSaving ? 'Saving…' : contactEditor.id === null ? 'Add contact' : 'Save changes'}
                             </button>
                         </div>
@@ -1119,15 +1073,14 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                     <button
                         type="button"
                         aria-label="Close organization dialog"
-                        className="absolute inset-0"
-                        style={{ backgroundColor: 'rgba(9, 9, 11, 0.6)' }}
+                        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
                         onClick={() => setGroupEditor(null)}
                     />
-                    <div className={`${CARD} relative my-auto w-full max-w-md p-5 shadow-2xl`}>
-                        <h2 id="contacts-group-title" className="app-title">
+                    <div className="app-panel relative my-auto w-full max-w-md p-5 shadow-2xl">
+                        <h2 id="contacts-group-title" className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                             {groupEditor.id === null ? 'New organization' : 'Edit organization'}
                         </h2>
-                        <p className="app-subtitle">Organizations group contacts by company, department or anything else.</p>
+                        <p className="mt-1 text-sm text-zinc-500">Organizations group contacts by company, department or anything else.</p>
 
                         {groupError ? (
                             <p role="alert" className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-xs leading-5 text-red-700 dark:text-red-300">
@@ -1181,14 +1134,14 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                             <button type="button" className={SECONDARY_BUTTON} onClick={() => setGroupEditor(null)} disabled={groupSaving}>
                                 Cancel
                             </button>
-                            <button type="button" className={PRIMARY_BUTTON} onClick={() => void saveGroup()} disabled={groupSaving}>
+                            <button type="button" className={PRIMARY_BUTTON} data-requires-write onClick={() => void saveGroup()} disabled={groupSaving}>
                                 {groupSaving ? 'Saving…' : groupEditor.id === null ? 'Add organization' : 'Save changes'}
                             </button>
                         </div>
                     </div>
                 </div>
             ) : null}
-        </section>
+        </div>
     );
 };
 
@@ -1227,7 +1180,7 @@ export const ContactsSummaryWidget = ({ accountDisplayName }: WidgetProps) => {
         <section className="app-panel flex h-full flex-col gap-2 p-4" data-plugin-extension="contacts-summary">
             <header className="flex flex-col gap-0.5">
                 <p className="app-eyebrow">Contacts</p>
-                <h3 className="app-title">Client directory</h3>
+                <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">Client directory</h3>
             </header>
 
             {failed ? (

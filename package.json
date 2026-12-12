@@ -1,6 +1,6 @@
 {
   "name": "sidecar-plugin-contacts",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "type": "module",
   "description": "Shared client organizations and contacts directory with search, group filters, dashboard summary widget, and one-click legacy import.",
