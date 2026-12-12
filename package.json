@@ -1,6 +1,6 @@
 {
   "name": "sidecar-plugin-contacts",
-  "version": "1.0.0",
+  "version": "1.0.4",
   "private": true,
   "type": "module",
   "description": "Shared client organizations and contacts directory with search, group filters, dashboard summary widget, and one-click legacy import.",
@@ -17,6 +17,7 @@
     "index.tsx",
     "server.ts",
     "migrations",
+    "dist/assets",
     "README.md"
   ],
   "peerDependencies": {

@@ -7,16 +7,16 @@ host, and uninstalled the same way — no rebuild, no restart, no registry entry
 
 | File | Purpose |
 | --- | --- |
-| `sidecar.plugin.json` | Manifest: id `plugin.contacts`, version `1.0.0`, `sidecarCompat: ^1.1.0`, permissions (`read`, `write`), storage (`schema`, no `kv`), the `contacts-home` page, ten `apiRoutes`, and the declarative `nav` + `dashboardWidgets` extensions plus the `contacts-context` AI provider declaration. |
-| `migrations/0001_init.sql` | The plugin's schema: `contact_groups`, `contacts` and their indexes. Unqualified SQL only — the host applies it inside `plg_contacts_<hash>`. |
+| `sidecar.plugin.json` | Manifest: id `plugin.contacts`, version `1.0.4`, `sidecarCompat: ^1.1.0`, permissions (`read`, `write`), storage (`schema`, no `kv`), the `contacts-home` page, ten `apiRoutes`, and the declarative `nav` + `dashboardWidgets` extensions plus the `contacts-context` AI provider declaration. |
+| `migrations/0001_init.sql` | The plugin's base schema: `contact_groups`, `contacts` and their indexes. Unqualified SQL only — the host applies it inside `plg_contacts_<hash>`. |
+| `migrations/0002_contact_extras.sql` | Adds `emails` (JSON array), `socials` (JSON array), and `avatar` columns to `contacts`. |
 | `server.ts` | The SERVER half, bundled to `dist/server.mjs`: all ten route handlers (`ctx.db`, `ctx.actor`, `ctx.host.legacy.readContacts`) and the `contacts-context` AI context provider. Imports only `zod`. |
-| `index.tsx` | The CLIENT half, bundled to `dist/client.mjs`: `ContactsPage` (group sidebar filters, searchable directory, organization and contact editors, read-only viewer mode, admin legacy import) and `ContactsSummaryWidget`. Imports only `react`; icons are inline SVG. |
+| `index.tsx` | The CLIENT half, bundled to `dist/client.mjs`: `ContactsPage` (group sidebar filters, searchable paginated directory with load-more, organization and contact editors, read-only viewer mode, admin paginated legacy import) and `ContactsSummaryWidget`. Imports only `react`; icons are inline SVG. |
 
 ## Install
 
 1. Sign in as an administrator and open **Settings → Modules**.
-2. **Install Plugin → Local folder**, and point it at this folder. The manifest `id` identifies the plugin; the installed
-   directory is named `plugin.contacts`.
+2. Install **Contacts** with one click from **Available to Install** (built-in catalog), or choose **Install Plugin → Local folder / Git repo** and point it at this repository.
 3. The install compiles both halves, validates `migrations/*.sql`, and seeds the plugin **disabled**.
 4. Enable it in the lifecycle card. The tables are created the first time the plugin's database is opened.
 5. Open **Contacts** in the navigation, or go to `/p/plugin.contacts`.
@@ -38,7 +38,7 @@ All routes are same-origin, session-authorised, and gated by `requiresPermission
 | `POST` | `groups` | `write` | Create an organization. `type` is `Company` (default) \| `Department` \| `Other`. |
 | `PATCH` | `groups/:id` | `write` | Rename, retype or re-describe one organization. |
 | `DELETE` | `groups/:id` | `write` | Delete one organization; its contacts stay, ungrouped. |
-| `GET` | `contacts` | `read` | The directory, filtered by `?groupId=` (`all` \| `ungrouped` \| a group id) and searched with `?q=` across name, e-mail, phone, mobile and role. Returns `{ contacts, groups, ungrouped, securityLevel }`. |
+| `GET` | `contacts` | `read` | The directory, filtered by `?groupId=` (`all` \| `ungrouped` \| a group id), paginated with `?limit=` (default 200) and `?offset=`, and searched with `?q=` across name, e-mail, additional e-mails, socials, phone, mobile and role. Returns `{ contacts, groups, ungrouped, hasMore, nextOffset, securityLevel }`. |
 | `POST` | `contacts` | `write` | Create one contact, optionally inside an existing group. |
 | `PATCH` | `contacts/:id` | `write` | Update any editable field. A `null`/empty value clears that field explicitly. |
 | `DELETE` | `contacts/:id` | `write` | Delete one contact. |
@@ -50,18 +50,19 @@ Writes are validated with strict `zod` schemas: group type enum, e-mail format, 
 
 ## Import legacy contacts
 
-`POST /api/p/plugin.contacts/import-legacy` accepts an optional `{ afterContactId }` cursor and calls the host's read-only
-export `ctx.host.legacy.readContacts(cursor ? { afterContactId: cursor } : undefined)` (which itself requires an
-administrator and an enabled legacy contacts module). Each request consumes up to 40 pages:
+`POST /api/p/plugin.contacts/import-legacy` accepts optional `{ afterGroupId, afterContactId }` cursors and calls the
+host's read-only export `ctx.host.legacy.readContacts(...)` (administrators only). Each request consumes up to 40 pages
+(500 groups or contacts per page):
 
-- the legacy **groups** are inserted first with `ON CONFLICT (id) DO NOTHING`;
-- the legacy **contacts** then use the same conflict rule, and a `group_id` that does not exist here is dropped to
-  `NULL` instead of failing the page;
+- the legacy **groups** are paginated and inserted first with `ON CONFLICT (id) DO NOTHING`;
+- the legacy **contacts** preserve `emails`, `socials`, and `avatar` (and re-running an import safely backfills empty
+  `emails`/`socials`/`avatar` on previously imported rows without overwriting populated edits; only newly inserted or
+  actually backfilled rows are counted); a `group_id` that does not exist here is dropped to `NULL` instead of failing;
 - legacy ids and timestamps are preserved, unreadable rows are skipped, and an invalid legacy e-mail becomes `NULL`.
 
-The response is `{ importedGroups, importedContacts, truncated, nextAfterContactId }`, so running the import twice is safe.
-The page exposes the same operation as **Import legacy contacts** to administrators only, and loops over
-`nextAfterContactId` until `truncated === false`.
+The response is `{ importedGroups, importedContacts, truncated, nextAfterGroupId, nextAfterContactId }`, so running the
+import twice is safe. The page exposes the same operation as **Import legacy contacts** to administrators only, and loops
+over `nextAfterGroupId` / `nextAfterContactId` until `truncated === false`.
 
 ## AI context
 

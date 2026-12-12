@@ -2,7 +2,7 @@
   "id": "plugin.contacts",
   "name": "Contacts",
   "description": "Shared client organizations and contacts directory with search, group filters, dashboard summary widget, and one-click legacy import.",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "sidecarCompat": "^1.1.0",
   "defaultState": "disabled",
   "permissions": ["read", "write"],
@@ -35,7 +35,13 @@
   ],
   "extensions": {
     "nav": [
-      { "id": "contacts-nav", "label": "Contacts", "href": "/p/plugin.contacts", "requiresPermission": "read" }
+      {
+        "id": "contacts-nav",
+        "label": "Contacts",
+        "href": "/p/plugin.contacts",
+        "icon": "assets/nav-icon.svg",
+        "requiresPermission": "read"
+      }
     ],
     "dashboardWidgets": [
       {
