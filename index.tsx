@@ -88,11 +88,12 @@ const GROUP_TYPE_BADGES: Record<GroupType, string> = {
 
 const INPUT = 'app-control w-full px-3 py-2 text-sm';
 const LABEL = 'text-xs font-medium text-zinc-700 dark:text-zinc-300';
-const PRIMARY_BUTTON = 'app-primary-button app-touch-target text-xs';
-const SECONDARY_BUTTON = 'app-secondary-button app-touch-target text-xs';
-const DANGER_BUTTON = 'app-danger-button app-touch-target text-xs';
+const PRIMARY_BUTTON = 'app-primary-button app-touch-target';
+const SECONDARY_BUTTON = 'app-secondary-button app-touch-target';
+const DANGER_BUTTON = 'app-danger-button app-touch-target';
 
 const ERROR_COPY: Record<string, string> = {
+    missing_name: 'A name is required.',
     invalid_request: 'That request was not valid. Check the fields and try again.',
     invalid_group: 'That organization no longer exists. Pick another one.',
     not_found: 'That record no longer exists.',
@@ -150,7 +151,7 @@ const parseSocials = (value: unknown): ContactSocial[] => {
     }
     if (!Array.isArray(raw)) return [];
     return raw
-        .filter((s): s is Record<string, unknown> => isRecord(s) && typeof s.type === 'string' && typeof s.value === 'string')
+        .filter((s): s is ContactSocial => isRecord(s) && typeof s.type === 'string' && typeof s.value === 'string')
         .map(s => ({ type: s.type.trim().slice(0, 40), value: s.value.trim().slice(0, 300) }))
         .filter(s => s.type.length > 0 && s.value.length > 0)
         .slice(0, 16);
@@ -271,6 +272,45 @@ const emptyContactDraft = (groupId: string): ContactDraft => ({
 /* Small presentational pieces                                                */
 /* -------------------------------------------------------------------------- */
 
+// Native modality keeps focus inside the editor and makes the page inert.
+const EditorDialog = ({ labelledBy, busy, dismiss, children }: {
+    labelledBy: string;
+    busy: boolean;
+    dismiss: () => void;
+    children: ReactNode;
+}) => {
+    const ref = useRef<HTMLDialogElement>(null);
+    useEffect(() => {
+        const dialog = ref.current!;
+        const opener = document.activeElement;
+        dialog.showModal();
+        dialog.querySelector<HTMLElement>('input, button[data-cancel]')?.focus();
+        return () => {
+            dialog.close();
+            if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+        };
+    }, []);
+
+    return (
+        <dialog
+            ref={ref}
+            aria-labelledby={labelledBy}
+            aria-busy={busy}
+            className="fixed inset-0 w-full bg-black/70 p-4 backdrop-blur-sm"
+            style={{ height: '100dvh', maxHeight: 'none', maxWidth: 'none', color: 'inherit', overscrollBehavior: 'contain' }}
+            onCancel={event => { event.preventDefault(); if (!busy) dismiss(); }}
+            onClick={event => { if (!busy && event.target === event.currentTarget) dismiss(); }}
+        >
+            <div className="flex h-full items-center justify-center" style={{ pointerEvents: 'none' }}>
+                <div className="app-panel w-full max-w-lg overflow-y-auto p-5"
+                    style={{ maxHeight: '100%', pointerEvents: 'auto', overscrollBehavior: 'contain', overflowWrap: 'anywhere' }}>
+                    <fieldset className="min-w-0" disabled={busy}>{children}</fieldset>
+                </div>
+            </div>
+        </dialog>
+    );
+};
+
 const Badge = ({ children, className }: { children: ReactNode; className: string }) => (
     <span className={`inline-flex items-center ${className}`}>
         {children}
@@ -282,7 +322,7 @@ const GroupTypeBadge = ({ type }: { type: GroupType }) => (
 );
 
 const Field = ({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) => (
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1">
         <label className={LABEL} htmlFor={htmlFor}>{label}</label>
         {children}
     </div>
@@ -456,7 +496,7 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
         if (!contactEditor) return;
         const name = contactEditor.name.trim();
         if (name.length === 0) {
-            setContactError('A name is required.');
+            setContactError('missing_name');
             return;
         }
         setContactSaving(true);
@@ -520,7 +560,7 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
         if (!groupEditor) return;
         const name = groupEditor.name.trim();
         if (name.length === 0) {
-            setGroupError('A name is required.');
+            setGroupError('missing_name');
             return;
         }
         setGroupSaving(true);
@@ -628,10 +668,11 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                 type="button"
                 onClick={() => setSelectedGroup(id)}
                 aria-pressed={active}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
+                style={{ maxWidth: '100%' }}
+                className={`app-touch-target inline-flex min-w-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
                     active
                         ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300'
-                        : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+                        : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800/60'
                 }`}
             >
                 <span className="truncate">{label}</span>
@@ -645,22 +686,22 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
         const phone = telHref(contact.phone);
         const mobile = telHref(contact.mobile);
         return (
-            <li key={contact.id} className="p-3 hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
-                <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-start gap-3">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-sm font-semibold text-zinc-500 dark:bg-zinc-700 dark:text-zinc-300">
+            <li key={contact.id} className="p-3 hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-start gap-2" style={{ flexBasis: '12rem' }}>
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-sm font-semibold text-zinc-400 dark:bg-zinc-700 dark:text-zinc-300">
                             {initials(contact.name)}
                         </span>
                         <div className="min-w-0">
-                            <p className="truncate font-medium text-zinc-900 dark:text-zinc-100">{contact.name}</p>
+                            <p className="break-words font-medium text-zinc-900 dark:text-zinc-100">{contact.name}</p>
                             {contact.role.length > 0 ? (
-                                <p className="truncate text-xs text-zinc-500">{contact.role}</p>
+                                <p className="break-words text-xs text-zinc-400">{contact.role}</p>
                             ) : null}
                             <div className="mt-1 flex flex-col gap-0.5 text-xs">
                                 {mail ? (
-                                    <a href={mail} className="truncate text-blue-600 hover:underline dark:text-blue-400">{contact.email}</a>
+                                    <a href={mail} className="break-words text-blue-600 hover:underline dark:text-blue-400">{contact.email}</a>
                                 ) : contact.email.length > 0 ? (
-                                    <span className="truncate text-zinc-500">{contact.email}</span>
+                                    <span className="break-words text-zinc-400">{contact.email}</span>
                                 ) : null}
                                 {phone ? (
                                     <a href={phone} className="text-blue-600 hover:underline dark:text-blue-400">{contact.phone}</a>
@@ -670,7 +711,7 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                                 ) : null}
                             </div>
                             {(contact.emails.filter(e => e !== contact.email).length > 0 || contact.socials.length > 0) ? (
-                                <div className="mt-1 flex flex-wrap gap-2 text-[11px] text-zinc-500">
+                                <div className="mt-1 flex flex-wrap gap-2 text-[11px] text-zinc-400">
                                     {contact.emails.filter(e => e !== contact.email).map(extra => (
                                         <a key={extra} href={`mailto:${extra}`} className="underline decoration-zinc-400 underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200">
                                             {extra}
@@ -684,16 +725,16 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                                 </div>
                             ) : null}
                             {contact.notes.length > 0 ? (
-                                <p className="mt-1 line-clamp-2 text-[11px] leading-5 text-zinc-500">{contact.notes}</p>
+                                <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-zinc-400">{contact.notes}</p>
                             ) : null}
                         </div>
                     </div>
                     {canWrite ? (
-                        <span className="flex shrink-0 items-center gap-1">
+                        <span className="flex shrink-0 items-center gap-1" style={{ marginLeft: 'auto' }}>
                             <button
                                 type="button"
                                 data-requires-write
-                                className="rounded-md p-1 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                                className="app-secondary-button app-touch-target"
                                 onClick={() => openEditContact(contact)}
                                 aria-label={`Edit ${contact.name}`}
                             >
@@ -702,10 +743,10 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                             <button
                                 type="button"
                                 data-requires-write
-                                className="rounded-md p-1 text-zinc-400 transition hover:bg-red-500/10 hover:text-red-600"
+                                className="app-danger-button app-touch-target shrink-0"
                                 onClick={() => {
                                     setContactError(null);
-                                    setConfirmDeleteContact(false);
+                                    setConfirmDeleteContact(true);
                                     setContactEditor(contactDraft(contact));
                                 }}
                                 aria-label={`Delete ${contact.name}`}
@@ -720,18 +761,18 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
     };
 
     return (
-        <div className="space-y-8" data-plugin-page="contacts-home">
-            <section className="app-panel flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-6" data-plugin-page="contacts-home">
+            <section className="app-panel flex flex-wrap items-center justify-between gap-4 p-4">
                 <div className="min-w-0">
-                    <p className="app-section-label">Directory summary</p>
-                    <p className="mt-1 text-sm text-zinc-500" data-contacts-count>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Directory summary</p>
+                    <p className="mt-1 text-sm text-zinc-400" data-contacts-count>
                         {listLoading
                             ? 'Loading…'
                             : `${totalContacts} ${totalContacts === 1 ? 'contact' : 'contacts'} in ${groups.length} ${groups.length === 1 ? 'organization' : 'organizations'}${query.length > 0 ? ` · ${contacts.length} found` : ''}${!canWrite ? ' · read-only access' : ''}`}
                     </p>
                 </div>
-                <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:w-auto">
-                    <div className="relative w-full sm:w-64">
+                <div className="flex min-w-0 flex-wrap items-center gap-3">
+                    <div className="relative w-full" style={{ maxWidth: '20rem' }}>
                         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"><SearchIcon /></span>
                         <label className="sr-only" htmlFor="contacts-search">Search contacts</label>
                         <input
@@ -745,7 +786,7 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         {canWrite ? (
-                            <button type="button" className="app-primary-button app-touch-target" data-requires-write onClick={openCreateGroup}>
+                            <button type="button" className={SECONDARY_BUTTON} data-requires-write onClick={openCreateGroup}>
                                 New group
                             </button>
                         ) : null}
@@ -775,7 +816,7 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                 </p>
             ) : null}
             {importResult ? (
-                <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-xs leading-5 text-emerald-700 dark:text-emerald-300">
+                <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-xs leading-5 text-emerald-700 dark:text-emerald-300">
                     Imported {importResult.groups} organization{importResult.groups === 1 ? '' : 's'} and{' '}
                     {importResult.contacts} contact{importResult.contacts === 1 ? '' : 's'}.
                     {importResult.truncated ? ' The legacy export was truncated; run the import again to continue.' : ''}
@@ -787,7 +828,7 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                 </p>
             ) : null}
             {notice ? (
-                <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-xs leading-5 text-emerald-700 dark:text-emerald-300">
+                <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-xs leading-5 text-emerald-700 dark:text-emerald-300">
                     {notice}
                 </p>
             ) : null}
@@ -799,11 +840,13 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
             </div>
 
             {confirmDeleteGroupId ? (
-                <div className="rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-2">
-                    <p className="text-xs leading-5 text-red-700 dark:text-red-300">
-                        Delete this organization? Its contacts stay, ungrouped.
+                <EditorDialog labelledBy="contacts-delete-group" busy={groupSaving} dismiss={() => setConfirmDeleteGroupId(null)}>
+                    <h2 id="contacts-delete-group" className="text-lg font-semibold">Delete organization</h2>
+                    {actionError && <p role="alert" className="text-sm text-red-400">{errorCopy(actionError)}</p>}
+                    <p className="mt-2 text-sm text-zinc-300">
+                        Delete {groups.find(group => group.id === confirmDeleteGroupId)?.name ?? 'this organization'}? Its contacts stay, ungrouped.
                     </p>
-                    <div className="mt-2 flex gap-2">
+                    <div className="mt-2 flex flex-wrap gap-2">
                         <button
                             type="button"
                             className={DANGER_BUTTON}
@@ -816,37 +859,39 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                         <button
                             type="button"
                             className={SECONDARY_BUTTON}
+                            data-cancel
                             onClick={() => setConfirmDeleteGroupId(null)}
                             disabled={groupSaving}
                         >
                             Cancel
                         </button>
                     </div>
-                </div>
+                </EditorDialog>
             ) : null}
 
             {listError ? (
-                <p role="alert" className="app-panel-muted px-3 py-3 text-sm text-red-600 dark:text-red-400">
+                <p role="alert" className="app-panel-muted flex flex-wrap items-center justify-between gap-2 px-3 py-3 text-sm text-red-600 dark:text-red-400">
                     {errorCopy(listError)}
+                    <button type="button" className={SECONDARY_BUTTON} onClick={refresh}>Retry</button>
                 </p>
             ) : listLoading ? (
-                <p className="app-empty-state">Loading contacts…</p>
+                <p role="status" className="app-empty-state">Loading contacts…</p>
             ) : cards.length === 0 ? (
-                <div className="app-empty-state">
+                <div className="app-empty-state flex-col gap-1 p-4">
                     <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">No contacts here</p>
-                    <p className="mt-1 text-xs leading-5 text-zinc-500">
+                    <p className="mt-1 text-xs leading-5 text-zinc-400">
                         {query.length > 0
                             ? 'Nothing matches this search.'
                             : canWrite ? 'Create a group or add the first contact.' : 'Nothing has been added yet.'}
                     </p>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3" data-contacts-list>
+                <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 21rem), 1fr))', overflowWrap: 'anywhere' }} data-contacts-list>
                     {cards.map(card => (
-                        <article key={card.key} className="app-panel app-panel-interactive flex flex-col overflow-hidden">
+                        <article key={card.key} className="app-panel flex min-w-0 flex-col overflow-hidden">
                             <header className="flex items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-[#0d0d0f]">
-                                <div className="flex min-w-0 items-center gap-2">
-                                    <h3 className="truncate text-lg font-bold text-zinc-900 dark:text-zinc-100">
+                                <div className="flex min-w-0 flex-col items-start gap-1">
+                                    <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
                                         {card.group ? card.group.name : 'Ungrouped'}
                                     </h3>
                                     {card.group ? <GroupTypeBadge type={card.group.type} /> : null}
@@ -856,7 +901,7 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                                         <button
                                             type="button"
                                             data-requires-write
-                                            className="rounded-md p-1 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                                            className="app-secondary-button app-touch-target"
                                             onClick={() => openEditGroup(card.group as Group)}
                                             aria-label={`Edit ${card.group.name}`}
                                             title="Edit organization"
@@ -866,8 +911,8 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                                         <button
                                             type="button"
                                             data-requires-write
-                                            className="rounded-md p-1 text-zinc-400 transition hover:bg-red-500/10 hover:text-red-600"
-                                            onClick={() => setConfirmDeleteGroupId((card.group as Group).id)}
+                                            className="app-danger-button app-touch-target shrink-0"
+                                            onClick={() => { setActionError(null); setConfirmDeleteGroupId((card.group as Group).id); }}
                                             aria-label={`Delete ${card.group.name}`}
                                             title="Delete organization"
                                         >
@@ -877,10 +922,10 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                                 ) : null}
                             </header>
                             {card.items.length === 0 ? (
-                                <p className="flex-1 p-4 text-sm text-zinc-500">
+                                <p className="flex-1 p-4 text-sm text-zinc-400">
                                     {card.group && card.group.contact_count > 0 && hasMore
                                         ? `${card.group.contact_count} contact${card.group.contact_count === 1 ? '' : 's'} — click Load more below to view.`
-                                        : 'No contacts yet.'}
+                                        : query ? 'No matching contacts.' : 'No contacts yet.'}
                                 </p>
                             ) : (
                                 <ul className="flex-1 divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -888,11 +933,11 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                                 </ul>
                             )}
                             {canWrite ? (
-                                <footer className="bg-zinc-50/50 p-2 dark:bg-zinc-900/30">
+                                <footer className="p-2 bg-zinc-900/30">
                                     <button
                                         type="button"
                                         data-requires-write
-                                        className="w-full rounded-lg px-3 py-2 text-xs font-medium text-blue-600 transition hover:bg-zinc-100 dark:text-blue-400 dark:hover:bg-zinc-800"
+                                        className="app-secondary-button app-touch-target w-full"
                                         onClick={() => {
                                             setContactError(null);
                                             setConfirmDeleteContact(false);
@@ -921,19 +966,25 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                 </div>
             ) : null}
 
-            {contactEditor ? (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="contacts-editor-title">
-                    <button
-                        type="button"
-                        aria-label="Close contact dialog"
-                        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-                        onClick={() => setContactEditor(null)}
-                    />
-                    <div className="app-panel relative my-auto max-h-[90vh] w-full max-w-lg overflow-y-auto p-5 shadow-2xl">
+            {contactEditor && confirmDeleteContact ? (
+                <EditorDialog labelledBy="contacts-delete-title" busy={contactSaving} dismiss={() => setContactEditor(null)}>
+                    <h2 id="contacts-delete-title" className="text-lg font-semibold">Delete contact</h2>
+                    <p className="mt-2 text-sm text-zinc-300">Delete {contactEditor.name || 'this contact'} from the directory?</p>
+                    {contactError && <p role="alert" className="text-sm text-red-400">{errorCopy(contactError)}</p>}
+                    <div className="mt-4 flex flex-wrap justify-end gap-2">
+                        <button type="button" data-cancel className={SECONDARY_BUTTON} onClick={() => setContactEditor(null)}>Cancel</button>
+                        <button type="button" className={DANGER_BUTTON} data-requires-write onClick={() => void removeContact()}>
+                            {contactSaving ? 'Deleting…' : 'Delete contact'}
+                        </button>
+                    </div>
+                </EditorDialog>
+            ) : contactEditor ? (
+                <EditorDialog labelledBy="contacts-editor-title" busy={contactSaving} dismiss={() => setContactEditor(null)}>
+                    <form onSubmit={event => { event.preventDefault(); if (!contactSaving) void saveContact(); }}>
                         <h2 id="contacts-editor-title" className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                             {contactEditor.id === null ? 'New contact' : 'Edit contact'}
                         </h2>
-                        <p className="mt-1 text-sm text-zinc-500">
+                        <p className="mt-1 text-sm text-zinc-400">
                             {contactEditor.id === null
                                 ? 'Add a person to the shared client directory.'
                                 : `Update ${contactEditor.name || 'this contact'}.`}
@@ -953,7 +1004,7 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                                         className={INPUT}
                                         value={contactEditor.name}
                                         maxLength={160}
-                                        autoFocus
+
                                         placeholder="Full name"
                                         onChange={event => setContactEditor(current => current ? { ...current, name: event.target.value } : current)}
                                     />
@@ -1032,55 +1083,25 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                             </div>
                         </div>
 
-                        {contactEditor.id !== null ? (
-                            confirmDeleteContact ? (
-                                <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/5 px-2.5 py-2">
-                                    <span className="text-xs text-red-700 dark:text-red-300">
-                                        Delete {contactEditor.name || 'this contact'}?
-                                    </span>
-                                    <button type="button" className={DANGER_BUTTON} data-requires-write onClick={() => void removeContact()} disabled={contactSaving}>
-                                        Delete contact
-                                    </button>
-                                    <button type="button" className={SECONDARY_BUTTON} onClick={() => setConfirmDeleteContact(false)} disabled={contactSaving}>
-                                        Cancel
-                                    </button>
-                                </div>
-                            ) : (
-                                <button
-                                    type="button"
-                                    className="mt-4 inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/5 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-500/10 dark:text-red-300"
-                                    onClick={() => setConfirmDeleteContact(true)}
-                                >
-                                    <TrashIcon /> Delete contact
-                                </button>
-                            )
-                        ) : null}
-
-                        <div className="mt-4 flex justify-end gap-2">
+                        <div className="mt-4 flex flex-wrap justify-end gap-2">
                             <button type="button" className={SECONDARY_BUTTON} onClick={() => setContactEditor(null)} disabled={contactSaving}>
                                 Cancel
                             </button>
-                            <button type="button" className={PRIMARY_BUTTON} data-requires-write onClick={() => void saveContact()} disabled={contactSaving}>
+                            <button type="submit" className={PRIMARY_BUTTON} data-requires-write disabled={contactSaving}>
                                 {contactSaving ? 'Saving…' : contactEditor.id === null ? 'Add contact' : 'Save changes'}
                             </button>
                         </div>
-                    </div>
-                </div>
+                    </form>
+                </EditorDialog>
             ) : null}
 
             {groupEditor ? (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="contacts-group-title">
-                    <button
-                        type="button"
-                        aria-label="Close organization dialog"
-                        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-                        onClick={() => setGroupEditor(null)}
-                    />
-                    <div className="app-panel relative my-auto w-full max-w-md p-5 shadow-2xl">
+                <EditorDialog labelledBy="contacts-group-title" busy={groupSaving} dismiss={() => setGroupEditor(null)}>
+                    <form onSubmit={event => { event.preventDefault(); if (!groupSaving) void saveGroup(); }}>
                         <h2 id="contacts-group-title" className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                             {groupEditor.id === null ? 'New organization' : 'Edit organization'}
                         </h2>
-                        <p className="mt-1 text-sm text-zinc-500">Organizations group contacts by company, department or anything else.</p>
+                        <p className="mt-1 text-sm text-zinc-400">Organizations group contacts by company, department or anything else.</p>
 
                         {groupError ? (
                             <p role="alert" className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-xs leading-5 text-red-700 dark:text-red-300">
@@ -1095,7 +1116,7 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                                     className={INPUT}
                                     value={groupEditor.name}
                                     maxLength={120}
-                                    autoFocus
+
                                     placeholder="Acme Corp"
                                     onChange={event => setGroupEditor(current => current ? { ...current, name: event.target.value } : current)}
                                 />
@@ -1124,22 +1145,22 @@ export const ContactsPage = ({ apiBase, actor }: PageProps) => {
                                 />
                             </Field>
                             {groupEditor.id !== null ? (
-                                <p className="text-[11px] text-zinc-500">
+                                <p className="text-[11px] text-zinc-400">
                                     Deleting this organization keeps its contacts and moves them to Ungrouped.
                                 </p>
                             ) : null}
                         </div>
 
-                        <div className="mt-4 flex justify-end gap-2">
+                        <div className="mt-4 flex flex-wrap justify-end gap-2">
                             <button type="button" className={SECONDARY_BUTTON} onClick={() => setGroupEditor(null)} disabled={groupSaving}>
                                 Cancel
                             </button>
-                            <button type="button" className={PRIMARY_BUTTON} data-requires-write onClick={() => void saveGroup()} disabled={groupSaving}>
+                            <button type="submit" className={PRIMARY_BUTTON} data-requires-write disabled={groupSaving}>
                                 {groupSaving ? 'Saving…' : groupEditor.id === null ? 'Add organization' : 'Save changes'}
                             </button>
                         </div>
-                    </div>
-                </div>
+                    </form>
+                </EditorDialog>
             ) : null}
         </div>
     );
@@ -1177,30 +1198,30 @@ export const ContactsSummaryWidget = ({ accountDisplayName }: WidgetProps) => {
         : 'this workspace';
 
     return (
-        <section className="app-panel flex h-full flex-col gap-2 p-4" data-plugin-extension="contacts-summary">
+        <section className="app-panel flex h-full min-w-0 flex-col gap-3 p-4" style={{ overflowWrap: 'anywhere' }} data-plugin-extension="contacts-summary">
             <header className="flex flex-col gap-0.5">
-                <p className="app-eyebrow">Contacts</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Contacts</p>
                 <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">Client directory</h3>
             </header>
 
             {failed ? (
-                <p className="app-subtitle">The contacts directory is unavailable right now.</p>
+                <p role="alert" className="text-sm text-zinc-400">The contacts directory is unavailable right now.</p>
             ) : !stats ? (
-                <p className="app-subtitle" data-contacts-summary-loading>Loading…</p>
+                <p role="status" className="text-sm text-zinc-400" data-contacts-summary-loading>Loading…</p>
             ) : (
                 <>
-                    <p className="app-subtitle" data-contacts-summary-total={stats.totalContacts}>
+                    <p className="text-sm text-zinc-400" data-contacts-summary-total={stats.totalContacts}>
                         {stats.totalContacts === 1 ? '1 contact' : `${stats.totalContacts} contacts`} across{' '}
                         {stats.totalGroups === 1 ? '1 organization' : `${stats.totalGroups} organizations`} for {who}.
                     </p>
-                    <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(4.5rem, 1fr))' }}>
+                    <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 6rem), 1fr))' }}>
                         <div className="rounded-lg border border-zinc-200 px-2 py-1.5 dark:border-zinc-800">
                             <p className="text-lg font-semibold leading-6 text-blue-600 dark:text-blue-400">{stats.totalContacts}</p>
-                            <p className="text-[10px] uppercase tracking-wide text-zinc-400">Contacts</p>
+                            <p className="text-[11px] uppercase tracking-wide text-zinc-400">Contacts</p>
                         </div>
                         <div className="rounded-lg border border-zinc-200 px-2 py-1.5 dark:border-zinc-800">
                             <p className="text-lg font-semibold leading-6 text-emerald-600 dark:text-emerald-300">{stats.totalGroups}</p>
-                            <p className="text-[10px] uppercase tracking-wide text-zinc-400">Groups</p>
+                            <p className="text-[11px] uppercase tracking-wide text-zinc-400">Groups</p>
                         </div>
                     </div>
                     {stats.recent.length > 0 ? (
@@ -1221,12 +1242,12 @@ export const ContactsSummaryWidget = ({ accountDisplayName }: WidgetProps) => {
                             ))}
                         </ul>
                     ) : (
-                        <p className="text-xs leading-5 text-zinc-500">No contacts yet.</p>
+                        <p className="text-xs leading-5 text-zinc-400">No contacts yet.</p>
                     )}
                 </>
             )}
 
-            <a href="/p/plugin.contacts" className="mt-2 text-xs font-medium text-blue-600 underline-offset-2 hover:underline dark:text-blue-400">
+            <a href="/p/plugin.contacts" className="mt-auto text-xs font-medium text-blue-600 underline-offset-2 hover:underline dark:text-blue-400">
                 Open Contacts
             </a>
         </section>
